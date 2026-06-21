@@ -555,3 +555,132 @@ export function getRatingResults(state) {
     }))
     .sort((a, b) => b.score - a.score)
 }
+
+export function getGroupCompareData(state) {
+  if (!state.groups || state.groups.length === 0) return { groups: [], best: null, worst: null }
+
+  const enriched = state.groups.map((g) => {
+    const singles = g.singles || []
+    const totalRevenue = singles.reduce((s, r) => s + (r.revenue || 0), 0)
+    const avgSales = singles.length > 0 ? Math.round(g.totalSales / singles.length) : 0
+    const avgRevenue = singles.length > 0 ? Math.round(totalRevenue / singles.length) : 0
+    const bestSingle = singles.length > 0
+      ? singles.reduce((best, cur) => (cur.sales > best.sales ? cur : best), singles[0])
+      : null
+    const salesTrend = singles.length >= 2
+      ? singles[singles.length - 1].sales - singles[singles.length - 2].sales
+      : 0
+    const members = state.trainees.filter((t) => g.memberIds.includes(t.id))
+    const memberFans = members.reduce((s, m) => s + m.fans, 0)
+    const daysSinceDebut = state.day - g.debutedDay
+    const salesPerDay = daysSinceDebut > 0 ? Math.round(g.totalSales / daysSinceDebut * 10) / 10 : 0
+
+    return {
+      ...g,
+      totalRevenue,
+      avgSales,
+      avgRevenue,
+      bestSingle,
+      salesTrend,
+      memberCount: members.length,
+      memberFans,
+      daysSinceDebut,
+      salesPerDay,
+    }
+  })
+
+  const sortedBySales = [...enriched].sort((a, b) => b.totalSales - a.totalSales)
+  const sortedByRevenue = [...enriched].sort((a, b) => b.totalRevenue - a.totalRevenue)
+  const sortedByAvg = [...enriched].sort((a, b) => b.avgSales - a.avgSales)
+
+  return {
+    groups: enriched,
+    sortedBySales,
+    sortedByRevenue,
+    sortedByAvg,
+    bestSales: sortedBySales[0] || null,
+    bestRevenue: sortedByRevenue[0] || null,
+    bestAvg: sortedByAvg[0] || null,
+    worstSales: sortedBySales[sortedBySales.length - 1] || null,
+  }
+}
+
+export function getReleaseAdvice(state) {
+  const advice = []
+  if (!state.groups || state.groups.length === 0) {
+    return { overall: '暂无出道组合，建议先培养练习生并安排出道。', groups: [] }
+  }
+
+  const cooldown = CFG.single.cooldownDays
+
+  for (const group of state.groups) {
+    const lastDay = state.lastSingleDay[group.id] || group.debutedDay
+    const daysSinceLast = state.day - lastDay
+    const canReleaseNow = daysSinceLast >= cooldown
+    const daysUntilReady = Math.max(0, cooldown - daysSinceLast)
+
+    const singles = group.singles || []
+    let trendAdvice = ''
+    if (singles.length >= 2) {
+      const recent = singles.slice(-3)
+      const trend = recent.map((s) => s.sales)
+      const isUp = trend.every((v, i, arr) => i === 0 || v >= arr[i - 1])
+      const isDown = trend.every((v, i, arr) => i === 0 || v <= arr[i - 1])
+      if (isUp && trend.length >= 2) {
+        trendAdvice = '销量持续上升，建议趁热度加快发行节奏。'
+      } else if (isDown && trend.length >= 2) {
+        trendAdvice = '销量连续下滑，建议暂缓发行，加强成员训练或公关活动提升人气。'
+      } else {
+        trendAdvice = '销量波动平稳，维持当前节奏即可。'
+      }
+    } else if (singles.length === 1) {
+      trendAdvice = '首张单曲已发行，可观察 1-2 周数据后决定下一首发行时机。'
+    } else {
+      trendAdvice = '尚未发行单曲，建议尽快推出出道单曲积累人气。'
+    }
+
+    let timingAdvice = ''
+    if (canReleaseNow) {
+      timingAdvice = '冷却期已过，随时可以发行新单曲。'
+    } else {
+      timingAdvice = `距离下次可发行还需 ${daysUntilReady} 天。`
+    }
+
+    const memberFans = state.trainees
+      .filter((t) => group.memberIds.includes(t.id))
+      .reduce((s, m) => s + m.fans, 0)
+    const potential = memberFans + state.fans
+    const expectedSales = Math.round(
+      CFG.single.baseSales +
+        (CFG.stats.reduce((s, k) => s + group.avgStats[k], 0) / CFG.stats.length) * CFG.single.statWeight * 50 +
+        potential * CFG.single.fansWeight * 0.08 +
+        group.avgStats.charm * CFG.single.charmWeight * 30
+    )
+
+    advice.push({
+      groupId: group.id,
+      groupName: group.name,
+      daysSinceLast,
+      canReleaseNow,
+      daysUntilReady,
+      trendAdvice,
+      timingAdvice,
+      expectedSales,
+      singlesCount: singles.length,
+      lastSales: singles.length > 0 ? singles[singles.length - 1].sales : 0,
+    })
+  }
+
+  const readyToRelease = advice.filter((a) => a.canReleaseNow)
+  let overall = ''
+  if (readyToRelease.length > 0) {
+    overall = `当前有 ${readyToRelease.length} 个组合可以发行新单曲：${readyToRelease.map((a) => a.groupName).join('、')}。`
+  } else {
+    const next = advice.sort((a, b) => a.daysUntilReady - b.daysUntilReady)[0]
+    if (next) {
+      overall = `最快可发行的组合是「${next.groupName}」，还需 ${next.daysUntilReady} 天。`
+    }
+  }
+
+  return { overall, groups: advice }
+}

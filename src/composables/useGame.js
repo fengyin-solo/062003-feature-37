@@ -10,6 +10,8 @@ import {
   calcProfit,
   calcTraineeScore,
   getRelationship,
+  getGroupCompareData,
+  getReleaseAdvice,
 } from '../utils/gameLogic'
 import { saveToSlot } from '../utils/storage'
 
@@ -24,6 +26,12 @@ export function useGame() {
   )
   const activeTrainees = computed(() =>
     state.value ? state.value.trainees.filter((t) => t.status !== 'left') : []
+  )
+  const groupCompareData = computed(() =>
+    state.value ? getGroupCompareData(state.value) : { groups: [], best: null, worst: null }
+  )
+  const releaseAdvice = computed(() =>
+    state.value ? getReleaseAdvice(state.value) : { overall: '', groups: [] }
   )
 
   function startNewGame(slotIndex) {
@@ -119,6 +127,8 @@ export function useGame() {
     profit,
     daysLeft,
     activeTrainees,
+    groupCompareData,
+    releaseAdvice,
     startNewGame,
     loadGame,
     setSchedule,

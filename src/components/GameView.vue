@@ -38,8 +38,10 @@
           :groups="state.groups"
           :trainees="state.trainees"
           :money="state.money"
+          :release-advice="releaseAdvice"
           @release="(id) => $emit('release-single', id)"
         />
+        <GroupComparePanel :data="groupCompareData" />
         <RelationshipPanel
           :trainees="state.trainees"
           :relationships="state.relationships"
@@ -86,6 +88,7 @@ import TraineeCard from './TraineeCard.vue'
 import SchedulePanel from './SchedulePanel.vue'
 import DayLog from './DayLog.vue'
 import GroupsPanel from './GroupsPanel.vue'
+import GroupComparePanel from './GroupComparePanel.vue'
 import RelationshipPanel from './RelationshipPanel.vue'
 import RatingModal from './RatingModal.vue'
 import DebutModal from './DebutModal.vue'
@@ -101,6 +104,8 @@ const props = defineProps({
   canEndDay: Boolean,
   ratingResults: Array,
   calcScore: Function,
+  releaseAdvice: Object,
+  groupCompareData: Object,
 })
 
 const emit = defineEmits([

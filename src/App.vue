@@ -18,6 +18,8 @@
     :can-end-day="canEndDay()"
     :rating-results="getRatingResults()"
     :calc-score="calcTraineeScore"
+    :release-advice="releaseAdvice"
+    :group-compare-data="groupCompareData"
     @back="backToMenu"
     @toggle-theme="toggleTheme"
     @set-schedule="setSchedule"
@@ -47,6 +49,8 @@ const {
   profit,
   daysLeft,
   activeTrainees,
+  groupCompareData,
+  releaseAdvice,
   startNewGame,
   loadGame,
   setSchedule,
